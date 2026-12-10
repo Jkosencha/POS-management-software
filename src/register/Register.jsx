@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Search, Minus, Plus, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { SPLIT } from '../lib/payments'
 import { vatFromTotal } from '../lib/money'
 import { useBarcode } from '../lib/useBarcode'
 import { cacheProducts, getCachedProducts, enqueueSale } from '../lib/offlineStore'
@@ -107,14 +108,18 @@ export default function Register({ settings, money, isOnline, onSaleQueued, role
 
   const clearCart = () => { setCart([]); setDiscountPct(0) }
 
-  const completeSale = async ({ method, tendered, ref }) => {
+  const completeSale = async ({ method, tendered, ref, mpesa_amount }) => {
     setCheckingOut(true)
     const items   = cartLines.map(l => ({ product_id: l.product.id, qty: l.qty }))
+    // Cash + M-Pesa: tendered is the cash handed over; change is on the cash part only
+    const isSplit  = method === SPLIT
+    const cashPart = isSplit ? total - mpesa_amount : method === 'Cash' ? total : 0
     const payment = {
       method,
-      tendered:    method === 'Cash' ? tendered : total,
-      change:      method === 'Cash' ? tendered - total : 0,
+      tendered:    method === 'Cash' || isSplit ? tendered : total,
+      change:      method === 'Cash' || isSplit ? tendered - cashPart : 0,
       mpesa_ref:   ref || '',
+      ...(isSplit ? { mpesa_amount } : {}),
       discount_pct: discountPct,
       // Keeps an offline sale credited to whoever rang it up, even if
       // someone else is logged in when it syncs
@@ -151,6 +156,8 @@ export default function Register({ settings, money, isOnline, onSaleQueued, role
         tendered:     payment.tendered,
         change:       payment.change,
         mpesa_ref:    ref || '',
+        cash_amount:  cashPart,
+        mpesa_amount: isSplit ? mpesa_amount : method === 'M-Pesa' ? total : 0,
         offline:      true,
       }
 
@@ -194,6 +201,8 @@ export default function Register({ settings, money, isOnline, onSaleQueued, role
       tendered:     payment.tendered,
       change:       payment.change,
       mpesa_ref:    ref || '',
+      cash_amount:  cashPart,
+      mpesa_amount: isSplit ? mpesa_amount : method === 'M-Pesa' ? total : 0,
     }
 
     clearCart()

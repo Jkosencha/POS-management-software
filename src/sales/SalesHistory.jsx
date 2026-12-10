@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { usesMethod } from '../lib/payments'
 import { fetchAll } from '../lib/fetchAll'
 import { todayKey, daysAgoKey, startOfDay, startOfNextDay } from '../lib/dates'
 import { Input } from '@/components/ui/input'
@@ -10,6 +11,8 @@ import PasswordConfirmDialog from '../components/PasswordConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+
+const itemCount = s => (s.items || []).reduce((n, i) => n + i.qty, 0)
 
 const PRESETS = [
   { label: 'Today',       from: todayKey,            to: todayKey },
@@ -55,7 +58,8 @@ export default function SalesHistory({ money, settings, role }) {
 
   const needle = q.trim().toLowerCase()
   const shown = sales.filter(s =>
-    (method === 'All' || (method === 'Voided' ? s.status === 'voided' : s.method === method)) &&
+    // "Cash" / "M-Pesa" also include Cash + M-Pesa sales
+    (method === 'All' || (method === 'Voided' ? s.status === 'voided' : usesMethod(s, method))) &&
     (!needle || s.receipt_no.toLowerCase().includes(needle) ||
       s.items.some(i => i.name.toLowerCase().includes(needle)))
   )
@@ -162,7 +166,7 @@ export default function SalesHistory({ money, settings, role }) {
                     {new Date(s.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   </TableCell>
                   <TableCell className="text-ink-2 text-[13px] max-lg:hidden">{s.profiles?.full_name || '-'}</TableCell>
-                  <TableCell className="text-ink-2 max-md:hidden">{(s.items || []).reduce((n, i) => n + i.qty, 0)} items</TableCell>
+                  <TableCell className="text-ink-2 max-md:hidden">{itemCount(s)} item{itemCount(s) === 1 ? '' : 's'}</TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5">
                       {s.method}

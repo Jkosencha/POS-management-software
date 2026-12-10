@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { Wallet, ShoppingBasket, Smartphone, PackageX, ArrowUpRight, Banknote, CreditCard } from 'lucide-react'
+import { Wallet, ShoppingBasket, Smartphone, Coins, PackageX, ArrowUpRight, Banknote, CreditCard } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { SPLIT, paymentParts } from '../lib/payments'
 import SalesChart from './SalesChart'
 import DonutChart from './DonutChart'
 import CategoryBreakdown from './CategoryBreakdown'
@@ -9,6 +10,7 @@ import PartnerSplit from './PartnerSplit'
 const METHOD_STYLE = {
   Cash:     { icon: Banknote,   className: 'bg-mint-bg text-mint-fg' },
   'M-Pesa': { icon: Smartphone, className: 'bg-teal-bg text-teal-fg' },
+  [SPLIT]:  { icon: Coins,      className: 'bg-amber-tint text-amber-warn' },
   Card:     { icon: CreditCard, className: 'bg-lavender-bg text-lavender-fg' },
 }
 
@@ -67,7 +69,7 @@ export default function Dashboard({ money, onNavigate, role }) {
     const [{ data: salesData }, { data: prodData }] = await Promise.all([
       supabase
         .from('sales')
-        .select('id, receipt_no, method, total, created_at, profiles:cashier_id(full_name)')
+        .select('id, receipt_no, method, total, cash_amount, mpesa_amount, created_at, profiles:cashier_id(full_name)')
         .gte('created_at', start.toISOString())
         .eq('status', 'completed')
         .order('created_at', { ascending: false }),
@@ -118,11 +120,14 @@ export default function Dashboard({ money, onNavigate, role }) {
   /* ---- derived ---- */
   const revenue  = todaySales.reduce((n, s) => n + Number(s.total), 0)
   const avg      = todaySales.length ? revenue / todaySales.length : 0
-  const mpesa    = todaySales.filter(s => s.method === 'M-Pesa').reduce((n, s) => n + Number(s.total), 0)
+  const mpesa    = todaySales.reduce((n, s) => n + paymentParts(s)['M-Pesa'], 0)
   const lowStock = products.filter(p => p.stock <= p.low_at)
 
   const paySplit = { Cash: 0, 'M-Pesa': 0, Card: 0 }
-  todaySales.forEach(s => { paySplit[s.method] = (paySplit[s.method] || 0) + Number(s.total) })
+  todaySales.forEach(s => {
+    const parts = paymentParts(s)  // a Cash + M-Pesa sale counts under both
+    for (const m in paySplit) paySplit[m] += parts[m]
+  })
   const payData = Object.entries(paySplit).map(([name, value]) => ({ name, value, color: METHOD_COLOR[name] }))
 
   const maxProductRevenue = topProducts[0]?.revenue || 1

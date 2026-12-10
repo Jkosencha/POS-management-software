@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { paymentParts } from '../lib/payments'
 import { fetchAll } from '../lib/fetchAll'
 import { todayKey as todayStr, daysAgoKey as nDaysAgo, pad2, startOfDay, startOfNextDay } from '../lib/dates'
 import DayClose from './DayClose'
@@ -145,7 +146,12 @@ export default function Reports({ money, role }) {
   const topProducts = Object.values(topMap).sort((a, b) => b.revenue - a.revenue).slice(0, 8)
 
   const paySplit = Object.fromEntries(PAY_METHODS.map(m => [m, { count: 0, total: 0 }]))
-  sales.forEach(s => { paySplit[s.method].count++; paySplit[s.method].total += Number(s.total) })
+  sales.forEach(s => {
+    const parts = paymentParts(s)  // a Cash + M-Pesa sale counts under both
+    for (const m of PAY_METHODS) {
+      if (parts[m] > 0) { paySplit[m].count++; paySplit[m].total += parts[m] }
+    }
+  })
 
   const filteredMov = movFilter === 'all' ? movements : movements.filter(m => m.reason === movFilter)
   const isToday     = from === todayStr() && to === todayStr()

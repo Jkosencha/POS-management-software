@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import Modal from '../components/Modal'
 import { supabase } from '../lib/supabase'
+import { paymentParts } from '../lib/payments'
 import { useSession } from '../auth/useSession'
 import { todayKey as todayStr, startOfDay, startOfNextDay } from '../lib/dates'
 import { Button } from '@/components/ui/button'
@@ -27,7 +28,7 @@ export default function DayClose({ money, onClose }) {
       const [{ data: completedData }, { count: voids }] = await Promise.all([
         supabase
           .from('sales')
-          .select('method, total, tendered, change')
+          .select('method, total, tendered, change, cash_amount, mpesa_amount')
           .gte('created_at', from).lt('created_at', to)
           .eq('status', 'completed'),
         supabase
@@ -44,9 +45,11 @@ export default function DayClose({ money, onClose }) {
   }, [date])
 
   /* ---- derived numbers ---- */
-  const cashSales  = sales.filter(s => s.method === 'Cash').reduce((n, s) => n + Number(s.total), 0)
-  const mpesaSales = sales.filter(s => s.method === 'M-Pesa').reduce((n, s) => n + Number(s.total), 0)
-  const cardSales  = sales.filter(s => s.method === 'Card').reduce((n, s) => n + Number(s.total), 0)
+  // Cash + M-Pesa sales count their cash part as cash and the rest as M-Pesa
+  const part = m => sales.reduce((n, s) => n + paymentParts(s)[m], 0)
+  const cashSales  = part('Cash')
+  const mpesaSales = part('M-Pesa')
+  const cardSales  = part('Card')
   const totalSales = cashSales + mpesaSales + cardSales
 
   const float        = Number(openingFloat) || 0

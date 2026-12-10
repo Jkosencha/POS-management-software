@@ -28,6 +28,9 @@ export async function printViaEscPos(sale, settings) {
     tendered:   sale.tendered,
     change:     sale.change,
     mpesa_ref:  sale.mpesa_ref || '',
+    // Cash + M-Pesa sales: how the total was split
+    cash_amount:  sale.cash_amount,
+    mpesa_amount: sale.mpesa_amount,
     footer:     settings.receipt_footer,
     currency:   settings.currency,
   }

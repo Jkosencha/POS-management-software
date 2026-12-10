@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import Modal from '../components/Modal'
 import { isBridgeAvailable, printViaEscPos } from '../lib/escposPrint'
 import { Printer } from 'lucide-react'
+import { SPLIT, paymentParts } from '../lib/payments'
 import { Button } from '@/components/ui/button'
 
 function ReceiptPaper({ sale, settings, money }) {
@@ -32,10 +33,20 @@ function ReceiptPaper({ sale, settings, money }) {
         <span>TOTAL</span><span>{money(sale.total)}</span>
       </div>
       <div className={row}><span>VAT incl.</span><span>{money(Number(sale.vat_amount).toFixed(2))}</span></div>
-      <div className={row}>
-        <span>{sale.method}{sale.mpesa_ref ? ` · ${sale.mpesa_ref}` : ''}</span>
-        <span>{money(sale.tendered)}</span>
-      </div>
+      {sale.method === SPLIT ? (
+        <>
+          <div className={row}><span>Paid by M-Pesa</span><span>{money(paymentParts(sale)['M-Pesa'])}</span></div>
+          <div className={row}><span>Paid in cash</span><span>{money(paymentParts(sale).Cash)}</span></div>
+          {Number(sale.change) > 0 && (
+            <div className={row}><span>Cash given · change</span><span>{money(sale.tendered)} · {money(sale.change)}</span></div>
+          )}
+        </>
+      ) : (
+        <div className={row}>
+          <span>{sale.method}{sale.mpesa_ref ? ` · ${sale.mpesa_ref}` : ''}</span>
+          <span>{money(sale.tendered)}</span>
+        </div>
+      )}
       {sale.method === 'Cash' && (
         <div className={row}><span>Change</span><span>{money(sale.change)}</span></div>
       )}

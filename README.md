@@ -24,7 +24,7 @@ This POS system replaces paper-based sales tracking at a minimart. It runs in th
 - Cart with quantity controls and item removal
 - Discount percentage per sale (cashiers up to 20%, managers and owners up to 100%)
 - VAT calculation (inclusive, configurable rate)
-- Payment methods: Cash (with change calculation), M-Pesa (Pochi la Biashara, recorded with one tap), Card
+- Payment methods: Cash (with change calculation), M-Pesa (Pochi la Biashara, recorded with one tap), Cash + M-Pesa (one sale paid partly each way; the Z-report counts each part under its own method), Card
 - Printed 80mm thermal receipt on each sale
 - Offline mode: sales queue locally and sync when internet returns, credited to the cashier who rang them up; queued sales can be reviewed (and, by managers, discarded) from the sidebar
 
