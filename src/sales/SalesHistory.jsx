@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { usesMethod } from '../lib/payments'
 import { fetchAll } from '../lib/fetchAll'
 import { todayKey, daysAgoKey, startOfDay, startOfNextDay } from '../lib/dates'
 import { Input } from '@/components/ui/input'
@@ -57,7 +58,8 @@ export default function SalesHistory({ money, settings, role }) {
 
   const needle = q.trim().toLowerCase()
   const shown = sales.filter(s =>
-    (method === 'All' || (method === 'Voided' ? s.status === 'voided' : s.method === method)) &&
+    // "Cash" / "M-Pesa" also include Cash + M-Pesa sales
+    (method === 'All' || (method === 'Voided' ? s.status === 'voided' : usesMethod(s, method))) &&
     (!needle || s.receipt_no.toLowerCase().includes(needle) ||
       s.items.some(i => i.name.toLowerCase().includes(needle)))
   )
