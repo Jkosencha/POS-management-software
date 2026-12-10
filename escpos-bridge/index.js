@@ -72,10 +72,16 @@ function printReceipt(data, cb) {
         .style('normal')
         .text(padRow('VAT incl.', `${data.currency} ${Number(data.vat_amount).toFixed(0)}`, PAD))
 
-      const methodLine = data.mpesa_ref ? `${data.method} (${data.mpesa_ref})` : data.method
-      printer.text(padRow(methodLine, `${data.currency} ${Number(data.tendered).toFixed(0)}`, PAD))
+      if (data.method === 'Cash + M-Pesa') {
+        const mpesa = Number(data.mpesa_amount) || 0
+        printer.text(padRow('Paid by M-Pesa', `${data.currency} ${mpesa.toFixed(0)}`, PAD))
+        printer.text(padRow('Paid in cash', `${data.currency} ${(Number(data.total) - mpesa).toFixed(0)}`, PAD))
+      } else {
+        const methodLine = data.mpesa_ref ? `${data.method} (${data.mpesa_ref})` : data.method
+        printer.text(padRow(methodLine, `${data.currency} ${Number(data.tendered).toFixed(0)}`, PAD))
+      }
 
-      if (data.method === 'Cash' && data.change > 0) {
+      if ((data.method === 'Cash' || data.method === 'Cash + M-Pesa') && data.change > 0) {
         printer.text(padRow('Change', `${data.currency} ${Number(data.change).toFixed(0)}`, PAD))
       }
 
