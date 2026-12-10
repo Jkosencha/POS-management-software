@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
+const itemCount = s => (s.items || []).reduce((n, i) => n + i.qty, 0)
+
 const PRESETS = [
   { label: 'Today',       from: todayKey,            to: todayKey },
   { label: 'Yesterday',   from: () => daysAgoKey(1), to: () => daysAgoKey(1) },
@@ -162,7 +164,7 @@ export default function SalesHistory({ money, settings, role }) {
                     {new Date(s.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   </TableCell>
                   <TableCell className="text-ink-2 text-[13px] max-lg:hidden">{s.profiles?.full_name || '-'}</TableCell>
-                  <TableCell className="text-ink-2 max-md:hidden">{(s.items || []).reduce((n, i) => n + i.qty, 0)} items</TableCell>
+                  <TableCell className="text-ink-2 max-md:hidden">{itemCount(s)} item{itemCount(s) === 1 ? '' : 's'}</TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5">
                       {s.method}
