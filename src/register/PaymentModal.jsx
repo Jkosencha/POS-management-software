@@ -1,17 +1,27 @@
 import React, { useState } from 'react'
 import Modal from '../components/Modal'
 import { Button } from '@/components/ui/button'
+import { SPLIT } from '../lib/payments'
+
+const METHODS = ['Cash', 'M-Pesa', SPLIT, 'Card']
 
 const METHOD_NOTE = {
   'M-Pesa': 'Check the Pochi la Biashara confirmation on the shop phone, then confirm here.',
   Card:     'Process the card on your terminal, then confirm here.',
 }
 
+const num = v => Number(v) || 0
+
 export default function PaymentModal({ total, money, onClose, onComplete }) {
   const [method, setMethod]     = useState('Cash')
   const [tendered, setTendered] = useState('')
 
-  const t      = Number(tendered) || 0
+  // Cash + M-Pesa: the two parts are linked so they always add up to the total
+  const [cashPart, setCashPart]   = useState('')
+  const [mpesaPart, setMpesaPart] = useState('')
+  const [cashGiven, setCashGiven] = useState('')   // optional, for change
+
+  const t      = num(tendered)
   const change = t - total
 
   const quick = [...new Set([
@@ -21,23 +31,41 @@ export default function PaymentModal({ total, money, onClose, onComplete }) {
     Math.ceil(total / 500) * 500,
   ])]
 
-  // M-Pesa and Card are just recorded: no phone number or reference needed
-  const canConfirm = method === 'Cash' ? t >= total : true
+  const onCashPart = v => {
+    setCashPart(v)
+    setMpesaPart(v === '' ? '' : String(Math.max(0, total - num(v))))
+  }
+  const onMpesaPart = v => {
+    setMpesaPart(v)
+    setCashPart(v === '' ? '' : String(Math.max(0, total - num(v))))
+  }
 
-  const confirm = () => onComplete({
-    method,
-    tendered: method === 'Cash' ? t : total,
-    ref: '',
-  })
+  const splitCash  = num(cashPart)
+  const splitMpesa = total - splitCash
+  const splitValid = splitCash > 0 && splitMpesa > 0
+  const givenForSplit = cashGiven === '' ? splitCash : num(cashGiven)
+  const splitChange   = givenForSplit - splitCash
+
+  const canConfirm =
+    method === 'Cash' ? t >= total
+    : method === SPLIT ? splitValid && splitChange >= 0
+    : true  // M-Pesa and Card are just recorded
+
+  const confirm = () => {
+    if (method === SPLIT) {
+      return onComplete({ method, tendered: givenForSplit, mpesa_amount: splitMpesa, ref: '' })
+    }
+    onComplete({ method, tendered: method === 'Cash' ? t : total, ref: '' })
+  }
 
   return (
     <Modal title="Take payment" onClose={onClose}>
       <div className="font-mono text-4xl font-bold text-center text-accent pb-4">{money(total)}</div>
-      <div className="flex gap-2 mb-4">
-        {['Cash', 'M-Pesa', 'Card'].map(m => (
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+        {METHODS.map(m => (
           <button
             key={m}
-            className={`flex-1 rounded-full border py-2.5 font-semibold text-[13.5px] transition-all ${
+            className={`rounded-full border py-2.5 px-2 font-semibold text-[13px] whitespace-nowrap transition-all ${
               method === m ? 'bg-accent border-accent text-white' : 'border-line bg-surface-2 text-ink-2 hover:border-accent hover:text-accent'
             }`}
             onClick={() => setMethod(m)}
@@ -47,7 +75,7 @@ export default function PaymentModal({ total, money, onClose, onComplete }) {
         ))}
       </div>
 
-      {method === 'Cash' ? (
+      {method === 'Cash' && (
         <>
           <label className="field">
             <span>Cash received</span>
@@ -75,7 +103,60 @@ export default function PaymentModal({ total, money, onClose, onComplete }) {
             {change >= 0 ? `Change: ${money(change)}` : `Short by ${money(-change)}`}
           </div>
         </>
-      ) : (
+      )}
+
+      {method === SPLIT && (
+        <>
+          <div className="field-row">
+            <label className="field">
+              <span>Paid in cash</span>
+              <input
+                type="number" min="0" autoFocus
+                value={cashPart}
+                onChange={e => onCashPart(e.target.value)}
+                placeholder="0"
+              />
+            </label>
+            <label className="field">
+              <span>Paid by M-Pesa</span>
+              <input
+                type="number" min="0"
+                value={mpesaPart}
+                onChange={e => onMpesaPart(e.target.value)}
+                placeholder="0"
+              />
+            </label>
+          </div>
+          <label className="field">
+            <span>Cash handed over (optional, to work out change)</span>
+            <input
+              type="number" min="0"
+              value={cashGiven}
+              onChange={e => setCashGiven(e.target.value)}
+              placeholder={splitCash > 0 ? String(splitCash) : 'Same as cash part'}
+            />
+          </label>
+          <div className="rounded-sm bg-surface-2 px-3.5 py-2.5 text-[13px] text-ink-2 mb-1">
+            {splitCash <= 0 || splitMpesa <= 0 ? (
+              <span>Enter the cash part; the rest goes on M-Pesa. Both parts must be more than 0.</span>
+            ) : (
+              <>
+                <div className="flex justify-between"><span>Cash</span><strong className="font-mono text-ink">{money(splitCash)}</strong></div>
+                <div className="flex justify-between"><span>M-Pesa (Pochi la Biashara)</span><strong className="font-mono text-ink">{money(splitMpesa)}</strong></div>
+                {splitChange !== 0 && (
+                  <div className={`flex justify-between font-semibold mt-1 ${splitChange < 0 ? 'text-red' : 'text-green'}`}>
+                    <span>{splitChange < 0 ? 'Cash short by' : 'Change'}</span>
+                    <span className="font-mono">{money(Math.abs(splitChange))}</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          <p className="text-xs text-muted mt-2 mb-0">Check the M-Pesa confirmation on the shop phone before confirming.</p>
+        </>
+      )}
+
+      {(method === 'M-Pesa' || method === 'Card') && (
         <p className="text-muted text-sm m-0 py-3">{METHOD_NOTE[method]}</p>
       )}
 
